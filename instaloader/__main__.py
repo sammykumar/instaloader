@@ -71,13 +71,18 @@ def filterstr_to_filterfunc(filter_str: str, item_type: type):
                                      ast.copy_location(ast.Load(), node))
             return ast.copy_location(new_node, node)
 
+        def visit_Attribute(self, node: ast.Attribute):
+            if node.attr.startswith('_'):
+                raise InvalidArgumentException("Invalid filter: Access to private attributes not allowed.")
+            return self.generic_visit(node)
+
     input_filename = '<command line filter parameter>'
     compiled_filter = compile(TransformFilterAst().visit(ast.parse(filter_str, filename=input_filename, mode='eval')),
                               filename=input_filename, mode='eval')
 
     def filterfunc(item) -> bool:
         # pylint:disable=eval-used
-        return bool(eval(compiled_filter, {'item': item, 'datetime': datetime.datetime}))
+        return bool(eval(compiled_filter, {'__builtins__': {}}, {'item': item, 'datetime': datetime.datetime}))
 
     return filterfunc
 
